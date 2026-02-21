@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tic Tac Toe</title>
+
+    <style>
+      :root {
+        --bg: #0f172a;
+        --board: #111827;
+        --cell: #1f2937;
+        --accent: #22c55e;
+        --text: #e5e7eb;
+      }
+
+      /* ===== BASE LAYOUT ===== */
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+      }
+
+      .container {
+        text-align: center;
+      }
+
+      /* ===== BOARD ===== */
+      .board {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        grid-template-rows: repeat(3, 100px);
+        gap: 8px;
+        margin-top: 15px;
+        background: var(--board);
+        padding: 8px;
+        border-radius: 12px;
+      }
+
+      .cell {
+        background: var(--cell);
+        border-radius: 10px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 36px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .cell:hover {
+        background: #374151;
+      }
+
+      /* Highlight winning cells */
+      .cell.winCell {
+        background: var(--accent);
+        color: #052e16;
+        transform: scale(1.05);
+      }
+
+      /* ===== STATUS TEXT ===== */
+      .status {
+        margin-top: 10px;
+        font-size: 16px;
+        min-height: 20px;
+      }
+
+      .win {
+        color: var(--accent);
+      }
+
+      /* ===== SCORE ===== */
+      .score {
+        margin-top: 10px;
+        font-size: 14px;
+        opacity: 0.9;
+      }
+
+      /* ===== BUTTONS ===== */
+      button {
+        background: var(--cell);
+        color: var(--text);
+        border: none;
+        padding: 10px 16px;
+        margin: 5px;
+        border-radius: 10px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      button:hover {
+        background: #374151;
+        transform: translateY(-1px);
+      }
+
+      /* ===== DROPDOWN ===== */
+      select {
+        background: var(--cell);
+        color: var(--text);
+        border: none;
+        padding: 10px 16px;
+        margin: 5px;
+        border-radius: 10px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      select:hover {
+        background: #374151;
+      }
+
+      /* ===== OVERLAY ===== */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.95);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        z-index: 10;
+      }
+
+      .choiceBtn {
+        font-size: 24px;
+        padding: 15px 30px;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+Overlay prevents game start until player chooses symbol
+-->
+    <div class="overlay" id="overlay">
+      <h2>Choose your symbol</h2>
+
+      <button class="choiceBtn" onclick="chooseSymbol('X')">Play as X</button>
+
+      <button class="choiceBtn" onclick="chooseSymbol('O')">Play as O</button>
+    </div>
+
+    <div class="container">
+      <h1>Tic Tac Toe</h1>
+
+      <!-- Difficulty selector -->
+      <select id="difficulty">
+        <option value="easy">Easy</option>
+
+        <option value="medium">Medium</option>
+
+        <option value="hard">Hard</option>
+      </select>
+
+      <button onclick="restart()">Restart</button>
+
+      <div class="board" id="board"></div>
+
+      <div class="status" id="status"></div>
+
+      <div class="score">
+        You: <span id="humanScore">0</span>
+
+        AI: <span id="aiScore">0</span>
+
+        Draws: <span id="drawScore">0</span>
+      </div>
+    </div>
+
+    <script>
+      /*
+========================
+GLOBAL STATE
+========================
+
+Variables that define the game state
+*/
+
+      const boardEl = document.getElementById("board");
+      const statusEl = document.getElementById("status");
+      const overlay = document.getElementById("overlay");
+
+      let HUMAN = "X";
+      let AI = "O";
+
+      let board = [];
+
+      let gameOver = false;
+
+      let humanScore = 0;
+      let aiScore = 0;
+      let drawScore = 0;
+
+      let winningCombo = null;
+
+      let thinkingInterval = null;
+
+      /*
+Winning combinations
+Classic Tic Tac Toe logic
+*/
+
+      const combos = [
+        [0, 1, 2],
+
+        [3, 4, 5],
+
+        [6, 7, 8],
+
+        [0, 3, 6],
+
+        [1, 4, 7],
+
+        [2, 5, 8],
+
+        [0, 4, 8],
+
+        [2, 4, 6],
+      ];
+
+      /*
+========================
+GAME START
+========================
+*/
+
+      function chooseSymbol(symbol) {
+        HUMAN = symbol;
+
+        AI = symbol === "X" ? "O" : "X";
+
+        overlay.classList.add("hidden");
+
+        start();
+      }
+
+      function start() {
+        board = Array(9).fill("");
+
+        gameOver = false;
+
+        winningCombo = null;
+
+        render();
+
+        // If AI is X it goes first
+
+        if (AI === "X") {
+          animateThinking();
+
+          setTimeout(aiMove, 600);
+        } else setStatus("Your turn");
+      }
+
+      /*
+========================
+RENDER
+========================
+
+Responsible ONLY for drawing UI
+
+No game logic here
+*/
+
+      function render() {
+        boardEl.innerHTML = "";
+
+        board.forEach((cell, i) => {
+          const div = document.createElement("div");
+
+          div.className = "cell";
+
+          if (winningCombo?.includes(i)) div.classList.add("winCell");
+
+          div.textContent = cell;
+
+          div.onclick = () => humanMove(i);
+
+          boardEl.appendChild(div);
+        });
+      }
+
+      /*
+========================
+PLAYER MOVE
+========================
+*/
+
+      function humanMove(i) {
+        if (gameOver || board[i]) return;
+
+        board[i] = HUMAN;
+
+        render();
+
+        if (checkEnd(HUMAN)) return;
+
+        animateThinking();
+
+        setTimeout(aiMove, 600);
+      }
+
+      /*
+========================
+AI MOVE
+========================
+
+Uses difficulty probability
+*/
+
+      function aiMove() {
+        stopThinking();
+
+        let level = document.getElementById("difficulty").value;
+
+        let move;
+
+        if (level === "easy")
+          move = Math.random() < 0.4 ? bestMove() : randomMove();
+        else if (level === "medium")
+          move = Math.random() < 0.65 ? bestMove() : randomMove();
+        else move = Math.random() < 0.95 ? bestMove() : randomMove();
+
+        board[move] = AI;
+
+        render();
+
+        if (!checkEnd(AI)) setStatus("Your turn");
+      }
+
+      /*
+Random move
+Used for easier difficulty
+*/
+
+      function randomMove() {
+        let empty = board
+
+          .map((v, i) => (v === "" ? i : null))
+
+          .filter((v) => v !== null);
+
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+
+      /*
+Minimax algorithm
+This makes AI smart
+*/
+
+      function bestMove() {
+        let bestScore = -Infinity;
+
+        let move;
+
+        for (let i = 0; i < 9; i++) {
+          if (!board[i]) {
+            board[i] = AI;
+
+            let score = minimax(board, 0, false);
+
+            board[i] = "";
+
+            if (score > bestScore) {
+              bestScore = score;
+
+              move = i;
+            }
+          }
+        }
+
+        return move;
+      }
+
+      function minimax(b, depth, isMax) {
+        if (winner(b, AI)) return 10 - depth;
+
+        if (winner(b, HUMAN)) return depth - 10;
+
+        if (b.every((c) => c)) return 0;
+
+        if (isMax) {
+          let best = -Infinity;
+
+          for (let i = 0; i < 9; i++)
+            if (!b[i]) {
+              b[i] = AI;
+
+              best = Math.max(best, minimax(b, depth + 1, false));
+
+              b[i] = "";
+            }
+
+          return best;
+        } else {
+          let best = Infinity;
+
+          for (let i = 0; i < 9; i++)
+            if (!b[i]) {
+              b[i] = HUMAN;
+
+              best = Math.min(best, minimax(b, depth + 1, true));
+
+              b[i] = "";
+            }
+
+          return best;
+        }
+      }
+
+      /*
+Check winner
+*/
+
+      function winner(b, p) {
+        return combos.some((combo) => combo.every((i) => b[i] === p));
+      }
+
+      /*
+Game end logic
+*/
+
+      function checkEnd(player) {
+        for (const combo of combos) {
+          if (combo.every((i) => board[i] === player)) {
+            winningCombo = combo;
+
+            render();
+
+            player === HUMAN ? humanScore++ : aiScore++;
+
+            updateScore();
+
+            setStatus(player === HUMAN ? "You win" : "AI wins", true);
+
+            gameOver = true;
+
+            return true;
+          }
+        }
+
+        if (board.every((c) => c)) {
+          drawScore++;
+
+          updateScore();
+
+          setStatus("Draw");
+
+          gameOver = true;
+
+          return true;
+        }
+
+        return false;
+      }
+
+      function updateScore() {
+        humanScoreEl.textContent = humanScore;
+
+        aiScoreEl.textContent = aiScore;
+
+        drawScoreEl.textContent = drawScore;
+      }
+
+      function setStatus(text, win = false) {
+        statusEl.textContent = text;
+
+        statusEl.className = win ? "status win" : "status";
+      }
+
+      function animateThinking() {
+        stopThinking();
+
+        let dots = 0;
+
+        thinkingInterval = setInterval(() => {
+          statusEl.textContent = "AI thinking" + ".".repeat(dots++ % 4);
+        }, 300);
+      }
+
+      function stopThinking() {
+        clearInterval(thinkingInterval);
+      }
+
+      function restart() {
+        overlay.classList.remove("hidden");
+      }
+
+      const humanScoreEl = document.getElementById("humanScore");
+      const aiScoreEl = document.getElementById("aiScore");
+      const drawScoreEl = document.getElementById("drawScore");
+    </script>
+  </body>
+</html>
