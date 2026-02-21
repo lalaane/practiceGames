@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Practice Games</title>
+
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui;
+        background: #0f172a;
+        color: white;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+      }
+
+      .container {
+        text-align: center;
+      }
+
+      h1 {
+        margin-bottom: 40px;
+      }
+
+      .games {
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+      }
+
+      .card {
+        background: #1f2937;
+        padding: 30px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: 0.2s;
+        width: 200px;
+      }
+
+      .card:hover {
+        background: #374151;
+        transform: translateY(-5px);
+      }
+
+      a {
+        text-decoration: none;
+        color: white;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h1>Practice Games</h1>
+
+      <div class="games">
+        <a href="snakegame.html">
+          <div class="card">
+            <h2>Snake</h2>
+
+            <p>Classic snake game</p>
+          </div>
+        </a>
+
+        <a href="tic_tac_toe.html">
+          <div class="card">
+            <h2>Tic Tac Toe</h2>
+
+            <p>Play against AI</p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </body>
+</html>
